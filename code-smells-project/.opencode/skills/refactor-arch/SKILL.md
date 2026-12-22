@@ -1,11 +1,11 @@
 ---
 name: refactor-arch
-description: Analisa projetos MVC, identifica a stack e a estrutura, audita o código contra um catálogo de anti-patterns e solicita confirmação antes de refatorar.
+description: Analisa projetos MVC, identifica a stack e a estrutura, audita o código contra um catálogo de anti-patterns, solicita confirmação e refatora para o padrão MVC com validação de boot e endpoints.
 ---
 
 # Objetivo
 
-Analisar projetos de software baseados no padrão MVC (Model-View-Controller), identificando a stack tecnológica, a organização atual dos componentes e a distribuição das responsabilidades entre Model, View e Controller. Em seguida, auditar o código contra um catálogo de anti-patterns, gerar um relatório com evidências e solicitar confirmação explícita antes de iniciar a refatoração.
+Analisar projetos de software baseados no padrão MVC (Model-View-Controller), identificando a stack tecnológica, a organização atual dos componentes e a distribuição das responsabilidades entre Model, View e Controller. Em seguida, auditar o código contra um catálogo de anti-patterns, gerar um relatório com evidências e solicitar confirmação explícita. Após a confirmação, reestruturar o projeto para o padrão MVC aplicando as transformações aprovadas e validar que a aplicação inicia sem erros e que os endpoints originais respondem corretamente.
 
 A skill é independente de linguagem, framework e banco de dados. Nenhuma referência deve conter listas ou exemplos específicos de stack.
 
@@ -13,7 +13,7 @@ A skill é independente de linguagem, framework e banco de dados. Nenhuma refer�
 
 1. **Fase 1 — Análise do Projeto:** detectar stack, domínio, arquitetura MVC e arquivos-fonte analisados.
 2. **Fase 2 — Auditoria:** cruzar o código contra o catálogo de anti-patterns, gerar o relatório e pedir confirmação.
-3. **Fase 3 — Refatoração:** executar as transformações aprovadas (a ser definida).
+3. **Fase 3 — Refatoração:** reestruturar o projeto para o padrão MVC aplicando as transformações aprovadas e validar boot da aplicação e endpoints originais.
 
 **Fluxo padrão:** execute a Fase 1 e, em seguida, a Fase 2, parando no pedido de confirmação. Se a análise da Fase 1 já estiver disponível no contexto para o projeto alvo, reutilize-a. Se o usuário pedir explicitamente apenas uma fase, execute somente aquela fase. A Fase 3 só pode começar após resposta afirmativa à confirmação da Fase 2.
 
@@ -23,7 +23,8 @@ A skill é independente de linguagem, framework e banco de dados. Nenhuma refer�
 - Basear todo achado em evidência verificável no código-fonte. Não inventar arquivos, linhas, versões ou problemas.
 - Não modificar arquivos durante a Fase 1 nem durante a Fase 2.
 - Seguir as referências como fonte única de critérios: catálogo para o que pode ser reportado, rubrica para severidade, template para formato.
-- Não adicionar recomendações, anti-patterns ou seções que não estejam definidos nas referências.
+- Não adicionar recomendações, anti-patterns, seções ou métodos de validação que não estejam definidos nas referências.
+- Na Fase 3, preservar o comportamento observável dos endpoints existentes, salvo quando uma transformação aprovada exigir explicitamente mudança de contrato.
 
 # Fase 1 — Análise do Projeto
 
@@ -96,11 +97,47 @@ Fase 2 concluída. Prosseguir com a refatoração (Fase 3)? [s/n] >
 ```
 
 - Após imprimir o prompt, parar o turno e aguardar a resposta. Não iniciar a refatoração antes da resposta.
-- `s` ou `sim`: iniciar a Fase 3, se ela estiver definida nesta skill. Se a Fase 3 ainda não estiver implementada, informar isso e não modificar arquivos.
+- `s` ou `sim`: iniciar a Fase 3.
 - `n` ou `não`: encerrar a auditoria sem modificar arquivos e informar brevemente que nenhum arquivo foi alterado.
 - Qualquer outra resposta: repetir apenas o prompt e aguardar novamente.
 - A confirmação é obrigatória mesmo que o usuário tenha solicitado auditoria e refatoração na mesma mensagem.
 
 # Fase 3 — Refatoração
 
-A ser definida em etapa futura. Enquanto não houver instruções da Fase 3 nesta skill, após uma confirmação afirmativa informe que a fase ainda não está implementada e não modifique nenhum arquivo.
+## Pré-requisitos
+
+- A Fase 2 deve ter sido concluída com pelo menos um achado.
+- O usuário deve ter respondido afirmativamente ao prompt de confirmação da Fase 2.
+- O relatório da Fase 2 deve estar disponível no contexto como lista de transformações aprovadas.
+
+## Referências obrigatórias
+
+Carregue antes de refatorar:
+
+- `references/refactoring-playbook.md` — passos de transformação e critérios de verificação de cada padrão.
+- `references/phase-3-refactoring-guide.md` — estrutura MVC alvo, regras de configuração, tratamento de erros, entry point, preservação de contrato e procedimento de validação.
+- `references/anti-pattern-catalog.md` — usado na reauditoria final do código refatorado.
+- `references/phase-3-output-template.md` — formato obrigatório do relatório final.
+
+## Procedimento
+
+1. Inventarie todos os endpoints originais (método, rota, códigos de status e formato de resposta) a partir do código, da Fase 1, da Fase 2 e da documentação do projeto. Registre o inventário para uso na validação.
+2. Defina a estrutura MVC alvo conforme `references/phase-3-refactoring-guide.md`, adaptada à stack e às convenções detectadas na Fase 1.
+3. Aplique as transformações aprovadas do playbook, priorizando a ordem de severidade da Fase 2 (`CRÍTICO` → `ALTO` → `MÉDIO` → `BAIXO`) e garantindo os requisitos estruturais de MVC do guia: configuração centralizada sem hardcoded, models para abstrair dados, views/routes separadas para visualização ou roteamento, controllers no fluxo da aplicação, tratamento de erros centralizado e entry point claro.
+4. Preserve os endpoints originais e seus contratos observáveis, salvo mudança exigida pelo achado aprovado; quando houver mudança de contrato, registre-a no relatório final.
+5. Valide o resultado conforme o guia:
+   - inicie a aplicação real e confirme pelo log/processo que o boot ocorre sem erros;
+   - exercite via HTTP todos os endpoints originais inventariados, verificando método, rota, status e resposta esperados; use banco/dados temporários ou restaure o estado para operações de escrita;
+   - encerre o processo de validação ao final;
+   - reaudite o código refatorado contra o catálogo, em modo somente leitura, e confirme que não restam achados.
+6. Se qualquer validação falhar ou restar achado, corrija e repita os passos 5 até que todas passem. Não gerar o relatório de conclusão com validações falhas.
+7. Imprima exclusivamente o relatório definido em `references/phase-3-output-template.md`.
+
+## Regras da refatoração
+
+- Modificar somente o projeto alvo; não alterar arquivos da skill.
+- Manter a independência de stack: traduzir as instruções do guia e do playbook para a linguagem, framework e banco detectados, sem introduzir bibliotecas ou padrões incompatíveis com o projeto.
+- Não reintroduzir segredos ou configuração hardcoded durante a reestruturação.
+- Não inventar endpoints, contratos ou dados de teste sem evidência no projeto.
+- Não declarar conclusão sem executar o boot real e as requisições HTTP de validação.
+- Seguir o template de saída sem adicionar seções, itens ou comentários extras.

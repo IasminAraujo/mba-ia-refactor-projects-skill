@@ -1,6 +1,6 @@
 # Playbook de Transformação
 
-Este playbook descreve como transformar cada anti-pattern do catálogo em uma solução mais aderente a MVC e SOLID. Ele é usado para orientar as recomendações da Fase 2 e servirá de base para a Fase 3.
+Este playbook descreve como transformar cada anti-pattern do catálogo em uma solução mais aderente a MVC e SOLID. Ele orienta as recomendações da Fase 2 e é a base de execução das transformações da Fase 3.
 
 **Agnosticismo:** os exemplos abaixo são pseudocódigo estrutural neutro, sem sintaxe, biblioteca, linguagem ou framework específicos. O agente deve traduzir cada transformação para a stack detectada na Fase 1, respeitando as convenções e os recursos disponíveis no projeto.
 

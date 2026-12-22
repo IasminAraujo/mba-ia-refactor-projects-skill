@@ -87,7 +87,7 @@ Fase 2 concluída. Prosseguir com a refatoração (Fase 3)? [s/n] >
 
 Após imprimir o relatório e o prompt, encerrar o turno e aguardar. Não modificar nenhum arquivo antes da resposta.
 
-- `s` ou `sim` (sem diferenciar maiúsculas/minúsculas): iniciar a Fase 3, se ela estiver definida na skill. Caso a Fase 3 ainda não exista, responder que ela não está implementada nesta skill e que nenhum arquivo foi modificado.
+- `s` ou `sim` (sem diferenciar maiúsculas/minúsculas): iniciar a Fase 3.
 - `n` ou `não`: encerrar a auditoria sem modificar arquivos e responder brevemente que nenhum arquivo foi alterado.
 - Qualquer outra resposta: repetir apenas o prompt `Fase 2 concluída. Prosseguir com a refatoração (Fase 3)? [s/n] >` e aguardar novamente.
 
