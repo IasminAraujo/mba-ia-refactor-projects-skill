@@ -1,0 +1,312 @@
+﻿===================================================================
+  EVIDENCIA DE FUNCIONAMENTO - API DA LOJA
+  Base URL  : http://127.0.0.1:5061
+  Executado : 21/12/2026 23:43:45
+  Teste manual dos endpoints via HTTP (PowerShell)
+===================================================================
+
+[01] Health check (endpoint publico)
+     -> GET /health
+     <- HTTP 200 OK | {"dados":{"ambiente":"producao","counts":{"pedidos":0,"produtos":10,"usuarios":3},"database":"connected","status":"ok","versao":"1.0.0"},"erro":null,"mensagem":null,"sucesso":true}
+     [OK] PASSOU
+
+[02] Identificacao da API (endpoint publico)
+     -> GET /
+     <- HTTP 200 OK | {"dados":{"endpoints":{"health":"/health","login":"/login","pedidos":"/pedidos","produtos":"/produtos","relatorios":"/relatorios/vendas","usuarios":"/usuarios"},"mensagem":"Bem-vindo \u00e0 API da Loja","versao":"1.0.0"},"erro":null,"mensagem":null,"sucesso":true}
+     [OK] PASSOU
+
+[03] Listagem de produtos (dados do seed)
+     -> GET /produtos
+     <- HTTP 200 OK | total: 10 produtos
+       ID    Nome                          Preco       Estoque   Categoria
+       1     Notebook Gamer                5999.99     10        informatica
+       2     Mouse Wireless                89.9        50        informatica
+       3     Teclado Mecânico              299.9       30        informatica
+       4     Monitor 27''                  1899.9      15        informatica
+       5     Headset Gamer                 199.9       25        informatica
+       ... e mais 5 produtos
+     [OK] PASSOU
+
+[04] Detalhar um produto e guardar estado original
+     -> GET /produtos/1
+     <- HTTP 200 OK | id=1 | Notebook Gamer | preco=5999.99 | estoque=10
+     [OK] PASSOU
+
+[05] Busca com filtros (termo, categoria e faixa de preco)
+     -> GET /produtos/busca?q=SSD&categoria=informatica&preco_min=100&preco_max=1000
+     <- HTTP 200 OK | encontrados: 1 | nomes: SSD 1TB
+     [OK] PASSOU
+
+[06] Busca com preco invalido deve retornar 400
+     -> GET /produtos/busca?preco_min=abc
+     <- HTTP 400 Bad Request | {"dados":null,"erro":"Pre\u00e7o m\u00ednimo inv\u00e1lido","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[07] Erro: produto inexistente
+     -> GET /produtos/999999
+     <- HTTP 404 Not Found | {"dados":null,"erro":"Produto n\u00e3o encontrado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[08] Rotas sensiveis sem sessao devem retornar 401
+     -> GET /usuarios  (sem sessao)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":"Autentica\u00e7\u00e3o obrigat\u00f3ria","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+     -> POST /produtos  (sem sessao)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":"Autentica\u00e7\u00e3o obrigat\u00f3ria","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+     -> GET /relatorios/vendas  (sem sessao)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":"Autentica\u00e7\u00e3o obrigat\u00f3ria","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+     -> POST /admin/reset-db  (sem sessao)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":"Autentica\u00e7\u00e3o obrigat\u00f3ria","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+     -> POST /admin/query  (sem sessao)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":"Autentica\u00e7\u00e3o obrigat\u00f3ria","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[09] Login com senha incorreta deve ser bloqueado
+     -> POST /login  {"email":"admin@loja.com","senha":"***"}
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":"Email ou senha inv\u00e1lidos","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[10] Login como administrador
+     -> POST /login  {"email":"admin@loja.com","senha":"***"}
+     <- HTTP 200 OK | usuario: Admin (admin) | sessao: cookie
+     [OK] PASSOU
+
+[11] Login como cliente (joao@email.com)
+     -> POST /login  {"email":"joao@email.com","senha":"***"}
+     <- HTTP 200 OK | usuario: João Silva (cliente) | sessao: cookie
+     [OK] PASSOU
+
+[12] Listagem de usuarios (admin) sem expor senhas
+     -> GET /usuarios  (sessao admin)
+     <- HTTP 200 OK | total: 3 usuarios
+       ID    Nome                Email                     Tipo
+       1     Admin               admin@loja.com            admin
+       2     João Silva          joao@email.com            cliente
+       3     Maria Santos        maria@email.com           cliente
+     [OK] PASSOU
+
+[13] Detalhar um usuario (admin) sem expor senha
+     -> GET /usuarios/1  (sessao admin)
+     <- HTTP 200 OK | id=1 | Admin <admin@loja.com> | tipo=admin
+     [OK] PASSOU
+
+[14] Cliente nao pode listar usuarios
+     -> GET /usuarios  (sessao cliente)
+     <- HTTP 403 Forbidden | {"dados":null,"erro":"Acesso negado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[15] Cliente nao pode acessar relatorio de vendas
+     -> GET /relatorios/vendas  (sessao cliente)
+     <- HTTP 403 Forbidden | {"dados":null,"erro":"Acesso negado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[16] Cliente nao pode acessar rotas administrativas
+     -> POST /admin/reset-db  (sessao cliente)
+     <- HTTP 403 Forbidden | {"dados":null,"erro":"Acesso negado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+     -> POST /admin/query  (sessao cliente)
+     <- HTTP 403 Forbidden | {"dados":null,"erro":"Acesso negado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[17] Admin nao pode executar SQL arbitrario
+     -> POST /admin/query  {"sql":"SELECT 1"} (sessao admin)
+     <- HTTP 400 Bad Request | {"dados":null,"erro":"Execu\u00e7\u00e3o de SQL arbitr\u00e1rio n\u00e3o \u00e9 permitida","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[18] Relatorio de vendas (admin)
+     -> GET /relatorios/vendas  (sessao admin)
+     <- HTTP 200 OK | pedidos=0 | bruto=0 | desconto=0 | liquido=0 | ticket=0
+     [OK] PASSOU
+
+[19] Criar produto (admin)
+     -> POST /produtos  {"nome":"Produto Evidencia ...","preco":10.5,...}
+     <- HTTP 201 Created | id=11 | mensagem=Produto criado
+     [OK] PASSOU
+
+[20] Detalhar o produto criado
+     -> GET /produtos/11
+     <- HTTP 200 OK | id=11 | nome=Produto Evidencia 234345 | estoque=5
+     [OK] PASSOU
+
+[21] Atualizar o produto criado (admin)
+     -> PUT /produtos/11  {"nome":"Produto Evidencia Editado","preco":20,"estoque":7,...}
+     <- HTTP 200 OK | mensagem=Produto atualizado
+     [OK] PASSOU
+
+[22] Confirmar atualizacao do produto
+     -> GET /produtos/11
+     <- HTTP 200 OK | nome=Produto Evidencia 234345 (editado) | preco=20.0 | categoria=moveis
+     [OK] PASSOU
+
+[23] Validacao: produto com preco negativo
+     -> POST /produtos  {"nome":"Invalido","preco":-1,"estoque":1}
+     <- HTTP 400 Bad Request | {"dados":null,"erro":"Pre\u00e7o n\u00e3o pode ser negativo","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[24] Erro: atualizar produto inexistente
+     -> PUT /produtos/999999  {"nome":"X","preco":1,"estoque":1}
+     <- HTTP 404 Not Found | {"dados":null,"erro":"Produto n\u00e3o encontrado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[25] Criar usuario (admin)
+     -> POST /usuarios  {"nome":"Usuario Evidencia","email":"evidencia_234345@email.com","senha":"***"}
+     <- HTTP 201 Created | id=4 | email=evidencia_234345@email.com | senha exposta: False
+     [OK] PASSOU
+
+[26] Login com o usuario recem-criado
+     -> POST /login  {"email":"evidencia_234345@email.com","senha":"***"}
+     <- HTTP 200 OK | usuario: Usuario Evidencia (cliente) | sessao: cookie
+     [OK] PASSOU
+
+[27] Usuario comum nao pode acessar listagem de usuarios
+     -> GET /usuarios  (sessao usuario criado)
+     <- HTTP 403 Forbidden | {"dados":null,"erro":"Acesso negado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[28] Admin detalha o usuario criado
+     -> GET /usuarios/4  (sessao admin)
+     <- HTTP 200 OK | id=4 | evidencia_234345@email.com
+     [OK] PASSOU
+
+[29] Criar pedido (usuario criado) usando produto do seed
+     -> POST /pedidos  {"usuario_id":4,"itens":[{"produto_id":1,"quantidade":1}]}
+     <- HTTP 201 Created | pedido_id=1 | total=5999.99
+     [OK] PASSOU
+
+[30] Confirmar baixa de estoque apos o pedido
+     -> GET /produtos/1
+     <- HTTP 200 OK | estoque anterior=10 | estoque atual=9
+     [OK] PASSOU
+
+[31] Validacao: pedido com estoque insuficiente
+     -> POST /pedidos  {"usuario_id":...,"itens":[{"produto_id":1,"quantidade":999}]}
+     <- HTTP 400 Bad Request | {"dados":null,"erro":"Estoque insuficiente para Notebook Gamer","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[32] Validacao: pedido com quantidade negativa
+     -> POST /pedidos  {"usuario_id":...,"itens":[{"produto_id":1,"quantidade":-1}]}
+     <- HTTP 400 Bad Request | {"dados":null,"erro":"Quantidade inv\u00e1lida","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[33] Listar pedidos do proprio usuario
+     -> GET /pedidos/usuario/4  (sessao usuario criado)
+     <- HTTP 200 OK | pedidos=1 | primeiro item=Notebook Gamer)
+     [OK] PASSOU
+
+[34] Usuario comum nao pode ver pedidos de outro usuario
+     -> GET /pedidos/usuario/1  (sessao usuario criado)
+     <- HTTP 403 Forbidden | {"dados":null,"erro":"Acesso negado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[35] Admin lista todos os pedidos
+     -> GET /pedidos  (sessao admin)
+     <- HTTP 200 OK | total: 1 pedidos | pedido 1 presente: True
+     [OK] PASSOU
+
+[36] Atualizar status do pedido (admin)
+     -> PUT /pedidos/1/status  {"status":"aprovado"} (sessao admin)
+     <- HTTP 200 OK | mensagem=Status atualizado
+     [OK] PASSOU
+
+[37] Validacao: status de pedido invalido
+     -> PUT /pedidos/1/status  {"status":"invalido"} (sessao admin)
+     <- HTTP 400 Bad Request | {"dados":null,"erro":"Status inv\u00e1lido","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[38] Erro: status de pedido inexistente
+     -> PUT /pedidos/999999/status  {"status":"aprovado"} (sessao admin)
+     <- HTTP 404 Not Found | {"dados":null,"erro":"Pedido n\u00e3o encontrado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[39] Relatorio de vendas reflete o novo pedido
+     -> GET /relatorios/vendas  (sessao admin)
+     <- HTTP 200 OK | pedidos=1 | aprovados=1 | bruto=5999.99
+     [OK] PASSOU
+
+[40] Deletar o produto temporario (admin)
+     -> DELETE /produtos/11  (sessao admin)
+     <- HTTP 200 OK | {"dados":null,"erro":null,"mensagem":"Produto deletado","sucesso":true}
+     [OK] PASSOU
+
+[41] Confirmar que o produto deletado nao existe mais
+     -> GET /produtos/11
+     <- HTTP 404 Not Found | {"dados":null,"erro":"Produto n\u00e3o encontrado","mensagem":null,"sucesso":false}
+     [OK] PASSOU
+
+[42] Restaurar estoque do produto do seed alterado pelo pedido
+     -> PUT /produtos/1  (restauracao para os valores originais)
+     <- HTTP 200 OK | mensagem=Produto atualizado | estoque restaurado para 10
+     [OK] PASSOU
+
+[43] Integridade final: contagens relativas preservadas
+     -> GET /health
+     <- HTTP 200 OK | produtos=10/10 | usuarios=4/4 | pedidos=1/1
+     [OK] PASSOU
+
+===================================================================
+  RESUMO DAS VERIFICACOES
+===================================================================
+  #    Verificacao                           Esperado                                  Obtido                        Situacao
+  -    ------------------------------------  ----------------------------------------  ----------------------------  ---------
+  1    GET /health                           200 ok + counts sem dados sensiveis       200 / ok                      PASSOU
+  2    GET /                                 200 com mensagem e endpoints              200                           PASSOU
+  3    GET /produtos                         200 com produtos do seed                  200 / 10 produtos             PASSOU
+  4    GET /produtos/1                       200                                       200                           PASSOU
+  5    GET /produtos/busca filtrado          200 somente SSD 1TB                       200 / 1 produtos              PASSOU
+  6    GET /produtos/busca preco invalido    400                                       400                           PASSOU
+  7    GET /produtos/999999                  404                                       404                           PASSOU
+  8    GET /usuarios sem sessao              401                                       401                           PASSOU
+  9    POST /produtos sem sessao             401                                       401                           PASSOU
+  10   GET /relatorios/vendas sem sessao     401                                       401                           PASSOU
+  11   POST /admin/reset-db sem sessao       401                                       401                           PASSOU
+  12   POST /admin/query sem sessao          401                                       401                           PASSOU
+  13   POST /login senha errada              401                                       401                           PASSOU
+  14   POST /login admin                     200 + sessao sem senha                    200                           PASSOU
+  15   POST /login cliente                   200 + sessao sem senha                    200                           PASSOU
+  16   GET /usuarios (admin) sem senhas      200 lista sem senha                       200 / 3 usuarios              PASSOU
+  17   GET /usuarios/1 (admin) sem senha     200                                       200                           PASSOU
+  18   GET /usuarios como cliente            403                                       403                           PASSOU
+  19   GET /relatorios/vendas como cliente   403                                       403                           PASSOU
+  20   POST /admin/reset-db como cliente     403                                       403                           PASSOU
+  21   POST /admin/query como cliente        403                                       403                           PASSOU
+  22   POST /admin/query admin bloqueado     400                                       400                           PASSOU
+  23   GET /relatorios/vendas (admin)        200 com indicadores                       200                           PASSOU
+  24   POST /produtos (admin)                201                                       201                           PASSOU
+  25   GET /produtos/{novo}                  200                                       200                           PASSOU
+  26   PUT /produtos/{id} (admin)            200                                       200                           PASSOU
+  27   GET /produtos/{atualizado}            200 com dados atualizados                 200                           PASSOU
+  28   POST /produtos preco negativo         400                                       400                           PASSOU
+  29   PUT /produtos/999999                  404                                       404                           PASSOU
+  30   POST /usuarios (admin)                201 sem expor senha                       201                           PASSOU
+  31   POST /login usuario criado            200 + sessao                              200                           PASSOU
+  32   GET /usuarios como usuario criado     403                                       403                           PASSOU
+  33   GET /usuarios/{novo} (admin)          200 sem senha                             200                           PASSOU
+  34   POST /pedidos                         201 com pedido e total                    201                           PASSOU
+  35   GET /produtos/1 estoque decrementado  estoque anterior - 1                      200                           PASSOU
+  36   POST /pedidos estoque insuficiente    400                                       400                           PASSOU
+  37   POST /pedidos quantidade invalida     400                                       400                           PASSOU
+  38   GET /pedidos/usuario/{proprio}        200 com itens e nome do produto           200                           PASSOU
+  39   GET /pedidos/usuario/1 como outro u~  403                                       403                           PASSOU
+  40   GET /pedidos (admin)                  200 contendo pedido criado                200                           PASSOU
+  41   PUT /pedidos/{id}/status (admin)      200                                       200                           PASSOU
+  42   PUT /pedidos/{id}/status invalido     400                                       400                           PASSOU
+  43   PUT /pedidos/999999/status            404                                       404                           PASSOU
+  44   GET /relatorios/vendas apos pedido    200 com pedidos_aprovados >= 1            200                           PASSOU
+  45   DELETE /produtos/{id} (admin)         200                                       200                           PASSOU
+  46   GET /produtos/{deletado}              404                                       404                           PASSOU
+  47   PUT /produtos/1 restauracao de esto~  200                                       200                           PASSOU
+  48   Estado final (produtos/users/pedido~  10 / 4 / 1                                10 / 4 / 1                    PASSOU
+
+  Total de verificacoes : 48
+  Passaram              : 48
+  Falharam              : 0
+  Duracao               : 1s
+
+  *************************************************************
+  *  RESULTADO FINAL: TODAS AS VERIFICACOES PASSARAM (API OK)  *
+  *************************************************************
+
+  Finalizado em: 21/12/2026 23:43:46
