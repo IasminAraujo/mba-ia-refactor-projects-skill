@@ -1,0 +1,176 @@
+﻿===================================================================
+  EVIDENCIA DE FUNCIONAMENTO - ECOMMERCE API (LMS)
+  Base URL  : http://localhost:3000
+  Executado : 22/12/2026 21:39:13
+  Teste manual dos endpoints via HTTP (PowerShell)
+===================================================================
+
+[01] Relatorio financeiro sem token deve retornar 401
+     -> GET /api/admin/financial-report  (sem header Authorization)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":{"codigo":"NAO_AUTORIZADO","mensagem":"Autenticação obrigatória"}}
+     [OK] PASSOU
+
+[02] Relatorio financeiro com token invalido deve retornar 401
+     -> GET /api/admin/financial-report  (Authorization: Bearer token-invalido)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":{"codigo":"NAO_AUTORIZADO","mensagem":"Autenticação obrigatória"}}
+     [OK] PASSOU
+
+[03] Relatorio financeiro com token admin (estado inicial do seed)
+     -> GET /api/admin/financial-report  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 200 OK | cursos=2
+       Curso                   Receita     Alunos
+       Clean Architecture      997         1
+       Docker                  0           0
+       alunos Clean Architecture: Leonan (997)
+     [OK] PASSOU
+
+[04] Checkout aprovado com cartao iniciado em 4 cria usuario, matricula e pagamento
+     -> POST /api/checkout  {"usr":"Aluno Evidencia","eml":"evidencia_213913@teste.com","pwd":"***","c_id":2,"card":"4111..."}
+     <- HTTP 201 Created | msg=Sucesso | enrollment_id=2
+     [OK] PASSOU
+
+[05] Segundo checkout com o mesmo e-mail deve reutilizar o usuario existente
+     -> POST /api/checkout  {"usr":"Outro Nome","eml":"evidencia_213913@teste.com","pwd":"***","c_id":1,"card":"4000..."}
+     <- HTTP 201 Created | msg=Sucesso | enrollment_id=3
+     [OK] PASSOU
+
+[06] Relatorio confirma que o e-mail existente foi reutilizado (nome nao foi alterado)
+     -> GET /api/admin/financial-report  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 200 OK | Clean Architecture: receita=1994 | alunos: Leonan (997), Aluno Evidencia (997)
+       Docker: receita=497 | alunos: Aluno Evidencia (497)
+     [OK] PASSOU
+
+[07] Checkout com cartao recusado deve retornar 400 PAGAMENTO_RECUSADO
+     -> POST /api/checkout  {"usr":"Aluno Recusado","eml":"recusado_213913@teste.com","pwd":"***","c_id":2,"card":"5111..."}
+     <- HTTP 400 Bad Request | {"dados":null,"erro":{"codigo":"PAGAMENTO_RECUSADO","mensagem":"Pagamento recusado"}}
+     [OK] PASSOU
+
+[08] Relatorio apos o pagamento recusado permanece inalterado
+     -> GET /api/admin/financial-report  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 200 OK | Docker: receita=497 | alunos: Aluno Evidencia (497)
+     [OK] PASSOU
+
+[09] Novo checkout com o e-mail antes recusado prova que o usuario nao foi criado
+     -> POST /api/checkout  {"usr":"Aluno Recusado Aprovado","eml":"recusado_213913@teste.com","pwd":"***","c_id":2,"card":"4111..."}
+     <- HTTP 201 Created | msg=Sucesso | enrollment_id=4
+     [OK] PASSOU
+
+[10] Relatorio reflete os 3 checkouts aprovados e exclui o recusado
+     -> GET /api/admin/financial-report  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 200 OK | Clean Architecture: receita=1994 | alunos: Leonan (997), Aluno Evidencia (997)
+       Docker: receita=994 | alunos: Aluno Evidencia (497), Aluno Recusado Aprovado (497)
+     [OK] PASSOU
+
+[11] Erro: checkout com curso inexistente
+     -> POST /api/checkout  {"usr":"Aluno Curso Inexistente","eml":"curso_inexistente_213913@teste.com","c_id":999999,...}
+     <- HTTP 404 Not Found | {"dados":null,"erro":{"codigo":"NAO_ENCONTRADO","mensagem":"Curso não encontrado"}}
+     [OK] PASSOU
+
+[12] Validacao: e-mail invalido
+     -> POST /api/checkout  {"usr":"Aluno Validacao","eml":"email-invalido","pwd":"***","c_id":2,"card":"4111..."}
+     <- HTTP 400 Bad Request | {"dados":null,"erro":{"codigo":"VALIDACAO","mensagem":"eml deve ser um e-mail válido"}}
+     [OK] PASSOU
+
+[13] Validacao: cartao invalido
+     -> POST /api/checkout  {"usr":"Aluno Validacao","eml":"validacao_213913@teste.com","pwd":"***","c_id":2,"card":"1234"}
+     <- HTTP 400 Bad Request | {"dados":null,"erro":{"codigo":"VALIDACAO","mensagem":"card deve conter de 12 a 19 dígitos"}}
+     [OK] PASSOU
+
+[14] Validacao: corpo vazio lista todos os campos obrigatorios
+     -> POST /api/checkout  {}
+     <- HTTP 400 Bad Request | {"dados":null,"erro":{"codigo":"VALIDACAO","mensagem":"usr deve ser uma string não vazia com até 200 caracteres; eml deve ser um e-mail válido; pwd deve ser uma string não vazia com até 128 caracteres; c_id deve ser um inteiro positivo; card deve conter de 12 a 19 dígitos"}}
+     [OK] PASSOU
+
+[15] Validacao: JSON malformado
+     -> POST /api/checkout  {"usr":"Aluno","eml": (JSON truncado)
+     <- HTTP 400 Bad Request | {"dados":null,"erro":{"codigo":"VALIDACAO","mensagem":"JSON inválido"}}
+     [OK] PASSOU
+
+[16] Deletar usuario sem token deve retornar 401
+     -> DELETE /api/users/2  (sem header Authorization)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":{"codigo":"NAO_AUTORIZADO","mensagem":"Autenticação obrigatória"}}
+     [OK] PASSOU
+
+[17] Deletar usuario com token invalido deve retornar 401
+     -> DELETE /api/users/2  (Authorization: Bearer token-invalido)
+     <- HTTP 401 Unauthorized | {"dados":null,"erro":{"codigo":"NAO_AUTORIZADO","mensagem":"Autenticação obrigatória"}}
+     [OK] PASSOU
+
+[18] Deletar usuario com id invalido deve retornar 400
+     -> DELETE /api/users/abc  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 400 Bad Request | {"dados":null,"erro":{"codigo":"VALIDACAO","mensagem":"id deve ser um inteiro positivo"}}
+     [OK] PASSOU
+
+[19] Deletar usuario inexistente deve retornar 404
+     -> DELETE /api/users/999999  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 404 Not Found | {"dados":null,"erro":{"codigo":"NAO_ENCONTRADO","mensagem":"Usuário não encontrado"}}
+     [OK] PASSOU
+
+[20] Deletar o usuario temporario criado no primeiro checkout (admin)
+     -> DELETE /api/users/2  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 200 OK | mensagem=Usuário deletado, mas as matrículas e pagamentos ficaram sujos no banco.
+     [OK] PASSOU
+
+[21] Confirmar que o usuario deletado nao existe mais
+     -> DELETE /api/users/2  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 404 Not Found | {"dados":null,"erro":{"codigo":"NAO_ENCONTRADO","mensagem":"Usuário não encontrado"}}
+     [OK] PASSOU
+
+[22] Relatorio apos delecao: matriculas e pagamentos ficam orfaos (Unknown)
+     -> GET /api/admin/financial-report  (Authorization: Bearer <ADMIN_API_KEY>)
+     <- HTTP 200 OK | Clean Architecture: receita=1994 | alunos: Leonan (997), Unknown (997)
+       Docker: receita=994 | alunos: Unknown (497), Aluno Recusado Aprovado (497)
+     [OK] PASSOU
+
+[23] Rota inexistente deve retornar 404 padronizado
+     -> GET /api/rota-inexistente
+     <- HTTP 404 Not Found | {"dados":null,"erro":{"codigo":"NAO_ENCONTRADO","mensagem":"Rota não encontrada"}}
+     [OK] PASSOU
+
+[24] Metodo nao suportado em rota existente cai no 404 padronizado
+     -> GET /api/checkout  (a rota existe apenas para POST)
+     <- HTTP 404 Not Found | {"dados":null,"erro":{"codigo":"NAO_ENCONTRADO","mensagem":"Rota não encontrada"}}
+     [OK] PASSOU
+
+===================================================================
+  RESUMO DAS VERIFICACOES
+===================================================================
+  #    Verificacao                             Esperado                              Obtido                    Situacao
+  -    --------------------------------------  ------------------------------------  ------------------------  ---------
+  1    Relatorio financeiro sem token          401 NAO_AUTORIZADO                    401 / NAO_AUTORIZADO      PASSOU
+  2    Relatorio financeiro com token invali~  401 NAO_AUTORIZADO                    401 / NAO_AUTORIZADO      PASSOU
+  3    Relatorio financeiro com token admin    200 | Clean 997/1 Leonan | Docker 0~  200 / 2 cursos            PASSOU
+  4    Checkout aprovado (novo usuario)        201 Sucesso / enrollment_id=2         201 / Sucesso / id=2      PASSOU
+  5    Checkout aprovado (mesmo e-mail)        201 Sucesso / enrollment_id=3         201 / Sucesso / id=3      PASSOU
+  6    Relatorio apos 2 checkouts (reuso)      Clean 1994 | Leonan, Aluno Evidencia  1994 / 2 alunos           PASSOU
+  7    Checkout com pagamento recusado         400 PAGAMENTO_RECUSADO                400 / PAGAMENTO_RECUSADO  PASSOU
+  8    Relatorio apos pagamento recusado       Docker 497 / somente Aluno Evidencia  497 / Aluno Evidencia     PASSOU
+  9    Checkout aprovado com e-mail recusado   201 Sucesso / enrollment_id=4         201 / Sucesso / id=4      PASSOU
+  10   Relatorio apos 3 checkouts aprovados    Clean 1994 | Docker 994               Clean 1994 | Docker 994   PASSOU
+  11   Checkout com curso inexistente          404 NAO_ENCONTRADO                    404 / NAO_ENCONTRADO      PASSOU
+  12   Checkout com e-mail invalido            400 VALIDACAO citando eml             400 / VALIDACAO           PASSOU
+  13   Checkout com cartao invalido            400 VALIDACAO citando card            400 / VALIDACAO           PASSOU
+  14   Checkout com corpo vazio                400 VALIDACAO com os 5 campos         400 / VALIDACAO           PASSOU
+  15   Checkout com JSON malformado            400 VALIDACAO JSON invalido           400 / VALIDACAO           PASSOU
+  16   DELETE /api/users/2 sem token           401 NAO_AUTORIZADO                    401 / NAO_AUTORIZADO      PASSOU
+  17   DELETE /api/users/2 token invalido      401 NAO_AUTORIZADO                    401 / NAO_AUTORIZADO      PASSOU
+  18   DELETE /api/users/abc                   400 VALIDACAO citando id              400 / VALIDACAO           PASSOU
+  19   DELETE /api/users/999999                404 NAO_ENCONTRADO                    404 / NAO_ENCONTRADO      PASSOU
+  20   DELETE /api/users/2 (admin)             200 Usuario deletado / dados orfaos   200 / orfaos=True         PASSOU
+  21   DELETE /api/users/2 novamente           404 NAO_ENCONTRADO                    404 / NAO_ENCONTRADO      PASSOU
+  22   Relatorio apos delecao de usuario       receita mantida / Aluno Evidencia v~  Clean 1994 Unknown=997 ~  PASSOU
+  23   GET /api/rota-inexistente               404 NAO_ENCONTRADO Rota nao encontr~  404 / NAO_ENCONTRADO      PASSOU
+  24   GET /api/checkout (metodo errado)       404 NAO_ENCONTRADO                    404 / NAO_ENCONTRADO      PASSOU
+
+  Total de verificacoes : 24
+  Passaram              : 24
+  Falharam              : 0
+  Duracao               : 1.2s
+
+  *************************************************************
+  *  RESULTADO FINAL: TODAS AS VERIFICACOES PASSARAM (API OK)  *
+  *************************************************************
+
+  Nota: o banco e em memoria. Reinicie o servidor para voltar ao seed.
+
+  Finalizado em: 22/12/2026 21:39:14
